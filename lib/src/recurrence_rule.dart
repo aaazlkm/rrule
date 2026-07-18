@@ -91,7 +91,7 @@ class RecurrenceRule {
           '[BYSETPOS] MUST only be used in conjunction with another BYxxx rule '
           'part.',
         ),
-        assert(weekStart == null || weekStart == DateTime.monday);
+        assert(weekStart.isValidRruleDayOfWeek);
 
   factory RecurrenceRule.fromString(
     String input, {
@@ -158,7 +158,9 @@ class RecurrenceRule {
 
   /// Corresponds to the `WKST` property.
   ///
-  /// Only [DateTime.monday] is currently supported!
+  /// Any weekday ([DateTime.monday] – [DateTime.sunday]) is supported for
+  /// weekly frequencies. Limitation: `BYWEEKNO` week numbering always uses
+  /// ISO 8601 (Monday-based) weeks, regardless of this value.
   ///
   /// See also:
   /// - [actualWeekStart], for the resolved value if this is not set.
@@ -248,6 +250,7 @@ class RecurrenceRule {
       byWeeks,
       byMonths,
       bySetPositions,
+      weekStart,
     );
   }
 
@@ -270,7 +273,8 @@ class RecurrenceRule {
         equality.equals(other.byYearDays, byYearDays) &&
         equality.equals(other.byWeeks, byWeeks) &&
         equality.equals(other.byMonths, byMonths) &&
-        equality.equals(other.bySetPositions, bySetPositions);
+        equality.equals(other.bySetPositions, bySetPositions) &&
+        other.weekStart == weekStart;
   }
 
   RecurrenceRule copyWith({
@@ -290,6 +294,8 @@ class RecurrenceRule {
     List<int>? byWeeks,
     List<int>? byMonths,
     List<int>? bySetPositions,
+    int? weekStart,
+    bool clearWeekStart = false,
   }) {
     assert(until.isValidRruleDateTime);
     assert(
@@ -304,6 +310,11 @@ class RecurrenceRule {
       !(clearInterval && interval != null),
       'A new value for `interval` must not be specified when `clearInterval` '
       'is set.',
+    );
+    assert(
+      !(clearWeekStart && weekStart != null),
+      'A new value for `weekStart` must not be specified when '
+      '`clearWeekStart` is set.',
     );
 
     return RecurrenceRule(
@@ -320,6 +331,7 @@ class RecurrenceRule {
       byWeeks: byWeeks ?? this.byWeeks,
       byMonths: byMonths ?? this.byMonths,
       bySetPositions: bySetPositions ?? this.bySetPositions,
+      weekStart: clearWeekStart ? null : weekStart ?? this.weekStart,
     );
   }
 

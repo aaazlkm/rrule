@@ -331,4 +331,82 @@ void main() {
       equals(DateTime.utc(2026, 01, 05, 19, 50, 00)),
     );
   });
+
+  group('WKST (week start)', () {
+    // Goldens match python-dateutil's testWkStIntervalMO / testWkStIntervalSU:
+    // dtstart 1997-09-02 (a Tuesday), FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU.
+    final start = DateTime.utc(1997, 9, 2, 9);
+
+    test('WKST=MO buckets weeks starting Monday (dateutil golden)', () {
+      final rule = RecurrenceRule.fromString(
+        'RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=2;BYDAY=TU,SU;WKST=MO',
+      );
+      expect(rule.getInstances(start: start), [
+        DateTime.utc(1997, 9, 2, 9),
+        DateTime.utc(1997, 9, 7, 9),
+        DateTime.utc(1997, 9, 16, 9),
+      ]);
+    });
+
+    test('WKST=SU buckets weeks starting Sunday (dateutil golden)', () {
+      final rule = RecurrenceRule.fromString(
+        'RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=2;BYDAY=TU,SU;WKST=SU',
+      );
+      expect(rule.getInstances(start: start), [
+        DateTime.utc(1997, 9, 2, 9),
+        DateTime.utc(1997, 9, 14, 9),
+        DateTime.utc(1997, 9, 16, 9),
+      ]);
+    });
+
+    test('WKST=TU: week containing dtstart starts on dtstart itself', () {
+      // Weeks run Tue–Mon, so the dtstart week is Sep 2–8 (TU 2, SU 7) and
+      // the next included week is Sep 16–22 (TU 16).
+      final rule = RecurrenceRule.fromString(
+        'RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=2;BYDAY=TU,SU;WKST=TU',
+      );
+      expect(rule.getInstances(start: start), [
+        DateTime.utc(1997, 9, 2, 9),
+        DateTime.utc(1997, 9, 7, 9),
+        DateTime.utc(1997, 9, 16, 9),
+      ]);
+    });
+
+    test('string codec round-trips every weekday value', () {
+      for (final day in ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']) {
+        final string = 'RRULE:FREQ=WEEKLY;BYDAY=TU;WKST=$day';
+        expect(
+          RecurrenceRule.fromString(string).toString(),
+          string,
+          reason: 'WKST=$day should round-trip',
+        );
+      }
+    });
+
+    test('rules differing only in weekStart are not equal', () {
+      final monday = RecurrenceRule(
+        frequency: Frequency.weekly,
+        weekStart: DateTime.monday,
+      );
+      final sunday = RecurrenceRule(
+        frequency: Frequency.weekly,
+        weekStart: DateTime.sunday,
+      );
+      expect(monday, isNot(equals(sunday)));
+      expect(monday.hashCode, isNot(equals(sunday.hashCode)));
+    });
+
+    test('copyWith supports weekStart and clearWeekStart', () {
+      final rule = RecurrenceRule(
+        frequency: Frequency.weekly,
+        weekStart: DateTime.sunday,
+      );
+      expect(rule.copyWith().weekStart, DateTime.sunday);
+      expect(
+        rule.copyWith(weekStart: DateTime.wednesday).weekStart,
+        DateTime.wednesday,
+      );
+      expect(rule.copyWith(clearWeekStart: true).weekStart, isNull);
+    });
+  });
 }

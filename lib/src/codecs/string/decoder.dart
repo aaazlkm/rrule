@@ -207,12 +207,6 @@ class RecurrenceRuleFromStringDecoder
             oldValue: weekStart,
             parse: () => weekDayFromString(value),
           );
-          if (weekStart != null && weekStart != DateTime.monday) {
-            throw FormatException(
-              'Unsupported value for RRULE part $name: "$value" (Only MO is '
-              'supported.)',
-            );
-          }
       }
     }
 
@@ -234,6 +228,7 @@ class RecurrenceRuleFromStringDecoder
       byWeeks: byWeeks ?? [],
       byMonths: byMonths ?? [],
       bySetPositions: bySetPositions ?? [],
+      weekStart: weekStart,
     );
   }
 
