@@ -338,6 +338,8 @@ void main() {
     final start = DateTime.utc(1997, 9, 2, 9);
 
     test('WKST=MO buckets weeks starting Monday (dateutil golden)', () {
+      // Weeks run Mon–Sun, so the dtstart week is Sep 1–7 (TU 2, SU 7) and
+      // the next included week is Sep 15–21 (TU 16).
       final rule = RecurrenceRule.fromString(
         'RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=2;BYDAY=TU,SU;WKST=MO',
       );
@@ -349,6 +351,9 @@ void main() {
     });
 
     test('WKST=SU buckets weeks starting Sunday (dateutil golden)', () {
+      // Weeks run Sun–Sat, so the dtstart week is Aug 31 – Sep 6 (its SU
+      // falls before dtstart, leaving only TU 2) and the next included week
+      // is Sep 14–20 (SU 14, TU 16).
       final rule = RecurrenceRule.fromString(
         'RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=2;BYDAY=TU,SU;WKST=SU',
       );
