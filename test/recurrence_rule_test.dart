@@ -393,7 +393,27 @@ void main() {
         weekStart: DateTime.sunday,
       );
       expect(monday, isNot(equals(sunday)));
-      expect(monday.hashCode, isNot(equals(sunday.hashCode)));
+      // Exercises hashCode together with == without requiring distinct
+      // hashes (hash collisions are allowed by Dart's contract).
+      expect({monday, sunday}, hasLength(2));
+    });
+
+    test('rejects non-Monday WKST combined with BYWEEKNO', () {
+      // BYWEEKNO week numbering is always ISO 8601 (Monday-based); accepting
+      // a different week start would silently produce wrong instances.
+      expect(
+        () => RecurrenceRule.fromString(
+          'RRULE:FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO;WKST=SU',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      // WKST=MO with BYWEEKNO remains fine.
+      expect(
+        () => RecurrenceRule.fromString(
+          'RRULE:FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO;WKST=MO',
+        ),
+        returnsNormally,
+      );
     });
 
     test('copyWith supports weekStart and clearWeekStart', () {

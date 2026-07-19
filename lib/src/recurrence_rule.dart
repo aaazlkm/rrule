@@ -91,7 +91,13 @@ class RecurrenceRule {
           '[BYSETPOS] MUST only be used in conjunction with another BYxxx rule '
           'part.',
         ),
-        assert(weekStart.isValidRruleDayOfWeek);
+        assert(weekStart.isValidRruleDayOfWeek),
+        assert(
+          weekStart == null || weekStart == DateTime.monday || byWeeks.isEmpty,
+          'WKST other than MO is not supported together with BYWEEKNO: '
+          'week-of-year numbering is always ISO 8601 (Monday-based), so a '
+          'different week start would silently produce wrong instances.',
+        );
 
   factory RecurrenceRule.fromString(
     String input, {
@@ -160,7 +166,9 @@ class RecurrenceRule {
   ///
   /// Any weekday ([DateTime.monday] – [DateTime.sunday]) is supported for
   /// weekly frequencies. Limitation: `BYWEEKNO` week numbering always uses
-  /// ISO 8601 (Monday-based) weeks, regardless of this value.
+  /// ISO 8601 (Monday-based) weeks, so combining `BYWEEKNO` with a
+  /// non-Monday [weekStart] is rejected (constructor assert / parse
+  /// [FormatException]) instead of silently producing wrong instances.
   ///
   /// See also:
   /// - [actualWeekStart], for the resolved value if this is not set.

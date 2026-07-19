@@ -210,6 +210,16 @@ class RecurrenceRuleFromStringDecoder
       }
     }
 
+    if (weekStart != null &&
+        weekStart != DateTime.monday &&
+        (byWeeks?.isNotEmpty ?? false)) {
+      throw const FormatException(
+        'WKST other than MO is not supported together with BYWEEKNO: '
+        'week-of-year numbering is always ISO 8601 (Monday-based), so a '
+        'different week start would silently produce wrong instances.',
+      );
+    }
+
     if (frequency == null) {
       throw const FormatException('Frequency was not provided in RRULE');
     }
