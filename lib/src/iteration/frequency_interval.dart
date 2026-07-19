@@ -16,7 +16,7 @@ DateTime addFrequencyAndInterval(
   } else if (rrule.frequency == Frequency.monthly) {
     return currentStart._addMonths(rrule.actualInterval);
   } else if (rrule.frequency == Frequency.weekly) {
-    return currentStart._addWeeks(rrule.actualInterval);
+    return currentStart._addWeeks(rrule.actualInterval, rrule.actualWeekStart);
   } else if (rrule.frequency == Frequency.daily) {
     return currentStart._addDays(rrule.actualInterval);
   } else if (rrule.frequency == Frequency.hourly) {
@@ -50,8 +50,8 @@ extension _FrequencyIntervalCalculation on DateTime {
 
   DateTime _addMonths(int months) => plusMonths(months);
 
-  DateTime _addWeeks(int weeks) {
-    final surplusDays = (weekday - DateTime.monday) % DateTime.daysPerWeek;
+  DateTime _addWeeks(int weeks, int weekStart) {
+    final surplusDays = (weekday - weekStart) % DateTime.daysPerWeek;
     return add(weeks.weeks).subtract(surplusDays.days);
   }
 

@@ -112,7 +112,7 @@ expect(rrule.toJson(), json);
 
 ## Limitations
 
-- custom week starts are not supported (`WKST` in the specification) – Monday is the only valid value (encoded as `MO`)
+- custom week starts (`WKST` in the specification) are supported, except in combination with `BYWEEKNO`: week-of-year numbering is always ISO 8601 (Monday-based), so a non-Monday `WKST` together with `BYWEEKNO` is rejected instead of silently producing wrong instances
 - leap seconds are not supported (limitation of Dart's `DateTime`)
 - only years 0–9999 in the Common Era are supported (limitation of the iCalendar RFC, but if you have a use case, this should be easy to extend)
 

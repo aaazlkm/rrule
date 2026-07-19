@@ -207,13 +207,17 @@ class RecurrenceRuleFromStringDecoder
             oldValue: weekStart,
             parse: () => weekDayFromString(value),
           );
-          if (weekStart != null && weekStart != DateTime.monday) {
-            throw FormatException(
-              'Unsupported value for RRULE part $name: "$value" (Only MO is '
-              'supported.)',
-            );
-          }
       }
+    }
+
+    if (weekStart != null &&
+        weekStart != DateTime.monday &&
+        (byWeeks?.isNotEmpty ?? false)) {
+      throw const FormatException(
+        'WKST other than MO is not supported together with BYWEEKNO: '
+        'week-of-year numbering is always ISO 8601 (Monday-based), so a '
+        'different week start would silently produce wrong instances.',
+      );
     }
 
     if (frequency == null) {
@@ -234,6 +238,7 @@ class RecurrenceRuleFromStringDecoder
       byWeeks: byWeeks ?? [],
       byMonths: byMonths ?? [],
       bySetPositions: bySetPositions ?? [],
+      weekStart: weekStart,
     );
   }
 

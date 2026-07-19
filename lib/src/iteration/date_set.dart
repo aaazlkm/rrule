@@ -67,7 +67,7 @@ DateSet makeDateSet(RecurrenceRule rrule, DateTime base) {
   } else if (rrule.frequency == Frequency.monthly) {
     return _buildMonthlyDateSet(base);
   } else if (rrule.frequency == Frequency.weekly) {
-    return _buildWeeklyDateSet(base);
+    return _buildWeeklyDateSet(base, rrule.actualWeekStart);
   } else {
     assert(rrule.frequency >= Frequency.daily);
     return _buildDailyDateSet(base);
@@ -90,8 +90,9 @@ DateSet _buildMonthlyDateSet(DateTime base) {
   );
 }
 
-DateSet _buildWeeklyDateSet(DateTime base) {
+DateSet _buildWeeklyDateSet(DateTime base, int weekStart) {
   assert(base.isValidRruleDate);
+  assert(weekStart.isValidRruleDayOfWeek);
 
   // We need to handle cross-year weeks here.
   var i = base.dayOfYear - 1;
@@ -100,7 +101,7 @@ DateSet _buildWeeklyDateSet(DateTime base) {
   for (final _ in 0.until(DateTime.daysPerWeek)) {
     i++;
     current = current.add(1.days);
-    if (current.weekday == DateTime.monday) break;
+    if (current.weekday == weekStart) break;
   }
   return DateSet.create(base: base, addExtraWeek: true, start: start, end: i);
 }
