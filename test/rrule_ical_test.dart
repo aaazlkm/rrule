@@ -190,8 +190,6 @@ void main() {
       ...[11, 25].map((d) => DateTime.utc(1997, 11, d, 9, 0, 0)),
       ...[9, 23].map((d) => DateTime.utc(1997, 12, d, 9, 0, 0)),
       ...[6, 20].map((d) => DateTime.utc(1998, 1, d, 9, 0, 0)),
-      // RFC 5545 lists "(1998 9:00 AM EST) January 6,20; February 3,17" for
-      // this example; the previously commented-out golden had a typo (18).
       ...[3, 17].map((d) => DateTime.utc(1998, 2, d, 9, 0, 0)),
     ],
     isInfinite: true,
