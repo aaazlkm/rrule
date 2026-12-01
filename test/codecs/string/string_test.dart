@@ -67,6 +67,25 @@ void main() {
       );
     });
 
+    test('parses UNTIL as UTC values regardless of the local time zone', () {
+      // 2025-03-09T02:30 は America/New_York では夏時間で存在しない時刻。
+      // `TZ=America/New_York dart test` でもずれないことを確かめる。
+      const codec = RecurrenceRuleStringCodec();
+
+      expect(
+        codec.decode('RRULE:FREQ=DAILY;UNTIL=20250309T023000').until,
+        DateTime.utc(2025, 3, 9, 2, 30),
+      );
+      expect(
+        codec.decode('RRULE:FREQ=DAILY;UNTIL=20250309T023000Z').until,
+        DateTime.utc(2025, 3, 9, 2, 30),
+      );
+      expect(
+        codec.decode('RRULE:FREQ=DAILY;UNTIL=20250309').until,
+        DateTime.utc(2025, 3, 9),
+      );
+    });
+
     test('parses week day entries', () {
       const codec = RecurrenceRuleStringCodec();
 
