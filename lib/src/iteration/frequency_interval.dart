@@ -4,7 +4,11 @@ import '../frequency.dart';
 import '../recurrence_rule.dart';
 import '../utils.dart';
 
-DateTime addFrequencyAndInterval(
+/// [currentStart] の次の期間の開始を返す。
+///
+/// 1 日より細かい頻度で、間隔ずつ進めて届く時刻が `BYHOUR` / `BYMINUTE` /
+/// `BYSECOND` に一度も当たらないときは、以後の期間に発生がないので `null` を返す。
+DateTime? addFrequencyAndInterval(
   RecurrenceRule rrule,
   DateTime currentStart, {
   required bool wereDatesFiltered,
@@ -20,25 +24,25 @@ DateTime addFrequencyAndInterval(
   } else if (rrule.frequency == Frequency.daily) {
     return currentStart._addDays(rrule.actualInterval);
   } else if (rrule.frequency == Frequency.hourly) {
-    return currentStart._addHours(
-      rrule.actualInterval,
-      wereDatesFiltered,
-      rrule.byHours,
+    return currentStart._addSubDaily(
+      stepSeconds: rrule.actualInterval * Duration.secondsPerHour,
+      wereDatesFiltered: wereDatesFiltered,
+      byHours: rrule.byHours,
     );
   } else if (rrule.frequency == Frequency.minutely) {
-    return currentStart._addMinutes(
-      rrule.actualInterval,
-      wereDatesFiltered,
-      rrule.byHours,
-      rrule.byMinutes,
+    return currentStart._addSubDaily(
+      stepSeconds: rrule.actualInterval * Duration.secondsPerMinute,
+      wereDatesFiltered: wereDatesFiltered,
+      byHours: rrule.byHours,
+      byMinutes: rrule.byMinutes,
     );
   } else if (rrule.frequency == Frequency.secondly) {
-    return currentStart._addSeconds(
-      rrule.actualInterval,
-      wereDatesFiltered,
-      rrule.byHours,
-      rrule.byMinutes,
-      rrule.bySeconds,
+    return currentStart._addSubDaily(
+      stepSeconds: rrule.actualInterval,
+      wereDatesFiltered: wereDatesFiltered,
+      byHours: rrule.byHours,
+      byMinutes: rrule.byMinutes,
+      bySeconds: rrule.bySeconds,
     );
   }
 
@@ -57,97 +61,48 @@ extension _FrequencyIntervalCalculation on DateTime {
 
   DateTime _addDays(int days) => add(days.days);
 
-  DateTime _addHours(int hours, bool wereDatesFiltered, List<int> byHours) {
-    var newValue = this;
+  /// HOURLY / MINUTELY / SECONDLY の次の期間の開始を返す。
+  ///
+  /// [stepSeconds] は間隔全体を秒にした値。間隔全体を足した後の日時で
+  /// [byHours] / [byMinutes] / [bySeconds] を判定する(空なら判定しない)。
+  ///
+  /// 時刻(1 日の中の秒)は `stepSeconds` を足すたびに
+  /// `secondsPerDay / gcd(stepSeconds, secondsPerDay)` 回で一巡するので、
+  /// それだけ試して当たらなければ以後も当たらないとみなして `null` を返す。
+  DateTime? _addSubDaily({
+    required int stepSeconds,
+    required bool wereDatesFiltered,
+    List<int> byHours = const [],
+    List<int> byMinutes = const [],
+    List<int> bySeconds = const [],
+  }) {
+    assert(stepSeconds > 0);
+
+    final secondOfDay = hour * Duration.secondsPerHour +
+        minute * Duration.secondsPerMinute +
+        second;
+    var offset = 0;
     if (wereDatesFiltered) {
-      // Jump to one iteration before next day.
-      final timeToLastHour = Duration.hoursPerDay - 1 - newValue.hour;
-      final hoursToLastIterationOfDay =
-          (timeToLastHour / hours).floor() * hours;
-      newValue.add(hoursToLastIterationOfDay.hours);
+      // この日は日付で除かれたので、この日の最後の繰り返しまで飛ばす。
+      final secondsToLastSecondOfDay = Duration.secondsPerDay - 1 - secondOfDay;
+      offset = secondsToLastSecondOfDay ~/ stepSeconds * stepSeconds;
     }
 
-    while (true) {
-      newValue = newValue.add(hours.hours);
-
-      if (byHours.isEmpty || byHours.contains(newValue.hour)) break;
-    }
-    return newValue;
-  }
-
-  DateTime _addMinutes(
-    int minutes,
-    bool wereDatesFiltered,
-    List<int> byHours,
-    List<int> byMinutes,
-  ) {
-    var newValue = this;
-    if (wereDatesFiltered) {
-      // Jump to one iteration before next day.
-      final timeToLastMinute = Duration.minutesPerDay -
-          1 -
-          newValue.hour * Duration.minutesPerHour -
-          newValue.minute;
-      final minutesToLastIterationOfDay =
-          (timeToLastMinute / minutes).floor() * minutes;
-      newValue = newValue.add(minutesToLastIterationOfDay.minutes);
-    }
-
-    while (true) {
-      final hours = minutes ~/ Duration.minutesPerHour;
-      final minutesWithoutHours = minutes % Duration.minutesPerHour;
-      if (hours > 0) {
-        newValue = newValue._addHours(hours, wereDatesFiltered, byHours);
-      }
-      newValue = newValue.add(minutesWithoutHours.minutes);
-
-      if ((byHours.isEmpty || byHours.contains(newValue.hour)) &&
-          (byMinutes.isEmpty || byMinutes.contains(newValue.minute))) {
-        break;
+    final stepsPerCycle =
+        Duration.secondsPerDay ~/ stepSeconds.gcd(Duration.secondsPerDay);
+    for (var i = 0; i < stepsPerCycle; i++) {
+      offset += stepSeconds;
+      final candidate = (secondOfDay + offset) % Duration.secondsPerDay;
+      final candidateHour = candidate ~/ Duration.secondsPerHour;
+      final candidateMinute =
+          candidate % Duration.secondsPerHour ~/ Duration.secondsPerMinute;
+      final candidateSecond = candidate % Duration.secondsPerMinute;
+      if (byHours.isEmptyOrContains(candidateHour) &&
+          byMinutes.isEmptyOrContains(candidateMinute) &&
+          bySeconds.isEmptyOrContains(candidateSecond)) {
+        return add(Duration(seconds: offset));
       }
     }
-    return newValue;
-  }
-
-  DateTime _addSeconds(
-    int seconds,
-    bool wereDatesFiltered,
-    List<int> byHours,
-    List<int> byMinutes,
-    List<int> bySeconds,
-  ) {
-    var newValue = this;
-    if (wereDatesFiltered) {
-      // Jump to one iteration before next day.
-      final timeToLastMinute = Duration.secondsPerDay -
-          1 -
-          newValue.hour * Duration.secondsPerHour -
-          newValue.minute * Duration.secondsPerMinute -
-          newValue.second;
-      final secondsToLastIterationOfDay =
-          (timeToLastMinute / seconds).floor() * seconds;
-      newValue += secondsToLastIterationOfDay.seconds;
-    }
-
-    while (true) {
-      final minutes = seconds ~/ Duration.secondsPerMinute;
-      final secondsWithoutMinutes = minutes % Duration.secondsPerMinute;
-      if (minutes > 0) {
-        newValue = newValue._addMinutes(
-          minutes,
-          wereDatesFiltered,
-          byHours,
-          byMinutes,
-        );
-      }
-      newValue += secondsWithoutMinutes.seconds;
-
-      if ((byHours.isEmpty || byHours.contains(newValue.hour)) &&
-          (byMinutes.isEmpty || byMinutes.contains(newValue.minute)) &&
-          (bySeconds.isEmpty || bySeconds.contains(newValue.second))) {
-        break;
-      }
-    }
-    return newValue;
+    return null;
   }
 }

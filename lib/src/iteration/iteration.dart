@@ -41,6 +41,10 @@ Iterable<DateTime> getRecurrenceRuleInstances(
 
   var timeSet = makeTimeSet(rrule, start.timeOfDay);
 
+  // 候補が 1 つも出ないまま、この長さを超えて進んだら、以後も出ないので止める。
+  final maxGapWithoutCandidates = _maxGapWithoutCandidates(rrule);
+  var lastPeriodWithCandidates = currentStart;
+
   while (true) {
     final dateSet = makeDateSet(rrule, currentStart.atStartOfDay);
     final isFiltered = removeFilteredDates(rrule, dateSet);
@@ -63,6 +67,7 @@ Iterable<DateTime> getRecurrenceRuleInstances(
       }
 
       if (result < start) continue;
+      lastPeriodWithCandidates = currentStart;
 
       var isInRange = true;
       if (after != null) {
@@ -78,17 +83,55 @@ Iterable<DateTime> getRecurrenceRuleInstances(
       }
     }
 
-    currentStart = addFrequencyAndInterval(
+    final nextStart = addFrequencyAndInterval(
       rrule,
       currentStart,
       wereDatesFiltered: isFiltered,
     );
+    if (nextStart == null) return;
+    currentStart = nextStart;
     if (currentStart.year > iCalMaxYear) return;
+    if (maxGapWithoutCandidates != null &&
+        currentStart.difference(lastPeriodWithCandidates) >
+            maxGapWithoutCandidates) {
+      return;
+    }
 
     if (rrule.frequency > Frequency.daily) {
       timeSet = createTimeSet(rrule, currentStart.timeOfDay);
     }
   }
+}
+
+/// グレゴリオ暦は 400 年(146097 日 = 20871 週)で、日付・曜日・週番号の並びが
+/// 元に戻る。
+const _yearsPerGregorianCycle = 400;
+const _daysPerGregorianCycle = 146097;
+
+/// 候補のない期間がこれより長く続いたら、以後も候補が出ないと言える長さ。
+///
+/// 各期間の開始は、頻度の単位で見ると `start` から間隔ずつ進む等差数列になる
+/// (HOURLY などで日付が除かれて飛ばす分も間隔の倍数)。期間の中の候補は、その
+/// 期間が 400 年周期のどこにあるかだけで決まる。等差数列が 400 年周期の同じ
+/// 位置に戻るのは `interval / gcd(interval, 400 年の単位数)` 周期後なので、
+/// 候補のある期間の次の候補は、その長さ以内に必ず現れる。
+///
+/// その長さが [iCalMaxYear] を超えるときは `null`(上限を設けない)を返す。
+Duration? _maxGapWithoutCandidates(RecurrenceRule rrule) {
+  final unitsPerCycle = switch (rrule.frequency) {
+    Frequency.yearly => _yearsPerGregorianCycle,
+    Frequency.monthly => _yearsPerGregorianCycle * DateTime.monthsPerYear,
+    Frequency.weekly => _daysPerGregorianCycle ~/ DateTime.daysPerWeek,
+    Frequency.daily => _daysPerGregorianCycle,
+    Frequency.hourly => _daysPerGregorianCycle * Duration.hoursPerDay,
+    Frequency.minutely => _daysPerGregorianCycle * Duration.minutesPerDay,
+    Frequency.secondly => _daysPerGregorianCycle * Duration.secondsPerDay,
+    _ => throw ArgumentError('Unknown frequency: ${rrule.frequency}.'),
+  };
+  final interval = rrule.actualInterval;
+  final cycles = interval ~/ interval.gcd(unitsPerCycle);
+  if (cycles * _yearsPerGregorianCycle > iCalMaxYear) return null;
+  return Duration(days: cycles * _daysPerGregorianCycle);
 }
 
 RecurrenceRule _prepare(RecurrenceRule rrule, DateTime start) {
