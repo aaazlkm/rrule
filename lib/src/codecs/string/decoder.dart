@@ -96,17 +96,20 @@ class RecurrenceRuleFromStringDecoder
               final normalizedValue = value.endsWith('Z')
                   ? value.substring(0, value.length - 1)
                   : value;
-              final match =
-                  normalizedValue.length == 8 || normalizedValue.length == 15
-                      ? DateTime.tryParse(normalizedValue)
-                      : null;
+              // ローカル時刻として読むと夏時間で存在しない時刻がずれるので、
+              // 各値をそのまま UTC として読む。
+              final match = switch (normalizedValue.length) {
+                8 => DateTime.tryParse('${normalizedValue}T000000Z'),
+                15 => DateTime.tryParse('${normalizedValue}Z'),
+                _ => null,
+              };
               if (match == null) {
                 throw FormatException(
                   'Cannot parse date or date-time: "$value".',
                 );
               }
               return _UntilOrCount(
-                until: DateTimeRrule(match).copyWith(isUtc: true),
+                until: match,
               );
             },
           );
